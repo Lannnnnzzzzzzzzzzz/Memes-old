@@ -509,6 +509,7 @@ export function ChatActions(props: {
   const navigate = useNavigate();
   const chatStore = useChatStore();
   const pluginStore = usePluginStore();
+  const accessStore = useAccessStore();
   const session = chatStore.currentSession();
 
   // switch themes
@@ -622,6 +623,13 @@ export function ChatActions(props: {
           />
         )}
 
+        <ChatAction
+          onClick={() =>
+            accessStore.update((a) => (a.memesSearch = !a.memesSearch))
+          }
+          text={accessStore.memesSearch ? "Search: ON" : "Search"}
+          icon={<span style={{ fontSize: 14 }}>🔍</span>}
+        />
         {showUploadImage && (
           <ChatAction
             onClick={props.uploadImage}

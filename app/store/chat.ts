@@ -38,6 +38,7 @@ import { collectModelsWithDefaultModel } from "../utils/model";
 import { createEmptyMask, Mask } from "./mask";
 import { executeMcpAction, getAllTools, isMcpEnabled } from "../mcp/actions";
 import { extractMcpJson, isMcpJson } from "../mcp/utils";
+import { fetchWebContext } from "../utils/memes";
 
 const localStorage = safeLocalStorage();
 
@@ -441,7 +442,22 @@ export const useChatStore = createPersistStore(
 
         // get recent messages
         const recentMessages = await get().getMessagesWithMemory();
-        const sendMessages = recentMessages.concat(userMessage);
+        // Memes: web search / URL reading context (not saved to history)
+        let webContext: ChatMessage[] = [];
+        if (!isMcpResponse) {
+          const { context, searchConfigured } = await fetchWebContext(content);
+          if (!searchConfigured) {
+            showToast("Search belum dikonfigurasi (SEARCH_API_KEY kosong)");
+          }
+          if (context) {
+            webContext = [
+              createMessage({ role: "system", content: context }),
+            ];
+          }
+        }
+        const sendMessages = recentMessages
+          .concat(webContext)
+          .concat(userMessage);
         const messageIndex = session.messages.length + 1;
 
         // save user's and bot's message

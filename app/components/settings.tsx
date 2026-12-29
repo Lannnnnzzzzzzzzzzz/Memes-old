@@ -581,6 +581,53 @@ function SyncItems() {
   );
 }
 
+// Memes: save/delete named endpoints (browser-local only)
+function MemesSaveEndpoint() {
+  const accessStore = useAccessStore();
+  const [name, setName] = useState("");
+  return (
+    <div style={{ display: "flex", gap: 8 }}>
+      <input
+        type="text"
+        value={name}
+        placeholder="Nama endpoint"
+        onChange={(e) => setName(e.currentTarget.value)}
+      />
+      <IconButton
+        icon={<AddIcon />}
+        text="Simpan"
+        onClick={() => {
+          if (!name.trim()) return showToast("Isi nama endpoint dulu");
+          const id = Date.now().toString(36);
+          accessStore.update((a) => {
+            a.memesEndpoints = [
+              ...a.memesEndpoints.filter((x) => x.name !== name.trim()),
+              { id, name: name.trim(), baseUrl: a.openaiUrl, apiKey: a.openaiApiKey },
+            ];
+            a.memesActiveEndpoint = id;
+          });
+          setName("");
+          showToast(`Endpoint "${name.trim()}" tersimpan`);
+        }}
+      />
+      {accessStore.memesActiveEndpoint && (
+        <IconButton
+          icon={<ClearIcon />}
+          text="Hapus"
+          onClick={() =>
+            accessStore.update((a) => {
+              a.memesEndpoints = a.memesEndpoints.filter(
+                (x) => x.id !== a.memesActiveEndpoint,
+              );
+              a.memesActiveEndpoint = "";
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}
+
 export function Settings() {
   const navigate = useNavigate();
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -773,6 +820,62 @@ export function Settings() {
             );
           }}
         />
+      </ListItem>
+      {/* Memes: test connection + multi-endpoint (browser-local) */}
+      <ListItem
+        title="Tes Koneksi Endpoint"
+        subTitle="Panggil /v1/models dan tampilkan jumlah model"
+      >
+        <IconButton
+          icon={<ConnectionIcon />}
+          text="Tes"
+          onClick={async () => {
+            try {
+              const { ChatGPTApi } = await import(
+                "../client/platforms/openai"
+              );
+              const models = await new ChatGPTApi().models();
+              showToast(`Endpoint OK, ${models.length} model tersedia`);
+            } catch (e: any) {
+              showToast(`Endpoint gagal: ${e?.message ?? e}`);
+            }
+          }}
+        />
+      </ListItem>
+      <ListItem
+        title="Endpoint Tersimpan"
+        subTitle="Simpan beberapa endpoint, ganti dari dropdown (lokal browser)"
+      >
+        <Select
+          value={accessStore.memesActiveEndpoint}
+          onChange={(e) => {
+            const ep = accessStore.memesEndpoints.find(
+              (x) => x.id === e.currentTarget.value,
+            );
+            accessStore.update((a) => {
+              a.memesActiveEndpoint = e.currentTarget.value;
+              if (ep) {
+                a.useCustomConfig = true;
+                a.openaiUrl = ep.baseUrl;
+                a.openaiApiKey = ep.apiKey;
+              }
+            });
+            if (ep) showToast(`Endpoint aktif: ${ep.name}`);
+          }}
+        >
+          <option value="">— server / manual —</option>
+          {accessStore.memesEndpoints.map((ep) => (
+            <option key={ep.id} value={ep.id}>
+              {ep.name}
+            </option>
+          ))}
+        </Select>
+      </ListItem>
+      <ListItem
+        title="Simpan Endpoint Saat Ini"
+        subTitle="Nama untuk URL + API key OpenAI di atas"
+      >
+        <MemesSaveEndpoint />
       </ListItem>
     </>
   );

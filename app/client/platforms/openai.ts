@@ -79,8 +79,11 @@ export interface DalleRequestPayload {
   style: DalleStyle;
 }
 
+const modelsCache = new Map<string, { at: number; models: LLMModel[] }>();
+const MODELS_CACHE_MS = 5 * 60 * 1000;
+
 export class ChatGPTApi implements LLMApi {
-  private disableListModels = true;
+  private disableListModels = false;
 
   path(path: string): string {
     const accessStore = useAccessStore.getState();
@@ -495,40 +498,55 @@ export class ChatGPTApi implements LLMApi {
   }
 
   async models(): Promise<LLMModel[]> {
+    // Memes: import models automatically from the configured endpoint
+    // (server BASE_URL via /api/openai, or the user's custom endpoint).
+    // Falls back silently to the built-in list on any failure.
     if (this.disableListModels) {
       return DEFAULT_MODELS.slice();
     }
-
-    const res = await fetch(this.path(OpenaiPath.ListModelPath), {
-      method: "GET",
-      headers: {
-        ...getHeaders(),
-      },
-    });
-
-    const resJson = (await res.json()) as OpenAIListModelResponse;
-    const chatModels = resJson.data?.filter(
-      (m) => m.id.startsWith("gpt-") || m.id.startsWith("chatgpt-"),
-    );
-    console.log("[Models]", chatModels);
-
-    if (!chatModels) {
-      return [];
+    const cacheKey = this.path(OpenaiPath.ListModelPath);
+    const cached = modelsCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < MODELS_CACHE_MS) {
+      return cached.models;
     }
+    try {
+      const res = await fetch(cacheKey, {
+        method: "GET",
+        headers: { ...getHeaders() },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const resJson = (await res.json()) as OpenAIListModelResponse;
+      const ids = (resJson.data ?? [])
+        .map((m) => m.id)
+        .filter((id) => typeof id === "string" && id.length > 0);
+      if (ids.length === 0) return DEFAULT_MODELS.slice();
 
-    //由于目前 OpenAI 的 disableListModels 默认为 true，所以当前实际不会运行到这场
-    let seq = 1000; //同 Constant.ts 中的排序保持一致
-    return chatModels.map((m) => ({
-      name: m.id,
-      available: true,
-      sorted: seq++,
-      provider: {
-        id: "openai",
-        providerName: "OpenAI",
-        providerType: "openai",
-        sorted: 1,
-      },
-    }));
+      let seq = 1000;
+      const remote: LLMModel[] = ids.map((id) => ({
+        name: id,
+        available: true,
+        sorted: seq++,
+        provider: {
+          id: "openai",
+          providerName: "OpenAI",
+          providerType: "openai",
+          sorted: 1,
+        },
+      }));
+      // merge: remote first, built-ins that are not already listed stay
+      const seen = new Set(remote.map((m) => m.name));
+      const merged = [
+        ...remote,
+        ...DEFAULT_MODELS.filter((m) => !seen.has(m.name)),
+      ];
+      modelsCache.set(cacheKey, { at: Date.now(), models: merged });
+      console.log("[Models] imported", ids.length, "from endpoint");
+      return merged;
+    } catch (e) {
+      console.log("[Models] import failed, using built-in list", e);
+      return DEFAULT_MODELS.slice();
+    }
   }
 }
 export { OpenaiPath };

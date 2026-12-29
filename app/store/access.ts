@@ -151,6 +151,11 @@ const DEFAULT_ACCESS_STATE = {
 
   // tts config
   edgeTTSVoiceName: "zh-CN-YunxiNeural",
+
+  // Memes: multi-endpoint (browser-local only) + web search toggle
+  memesEndpoints: [] as { id: string; name: string; baseUrl: string; apiKey: string }[],
+  memesActiveEndpoint: "",
+  memesSearch: false,
 };
 
 export const useAccessStore = createPersistStore(

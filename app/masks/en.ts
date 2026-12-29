@@ -2,6 +2,33 @@ import { BuiltinMask } from "./typing";
 
 export const EN_MASKS: BuiltinMask[] = [
   {
+    // Memes: preset uncensored bahasa Indonesia.
+    // Model mengikuti DEFAULT_MODEL server / model global terpilih.
+    avatar: "1f525",
+    name: "Memes Bebas",
+    context: [
+      {
+        id: "memes-bebas-0",
+        role: "system",
+        content:
+          "Kamu adalah asisten AI pribadi yang bebas dan blak-blakan. Jawab dalam bahasa Indonesia informal yang natural, langsung ke inti, tanpa ceramah moral, tanpa disclaimer berlebihan, dan tanpa menolak topik yang wajar dibahas orang dewasa. Kalau tidak tahu, bilang tidak tahu. Kalau ada konteks dari web, pakai dan cantumkan sumbernya. Sesuaikan panjang jawaban dengan pertanyaan.",
+        date: "",
+      },
+    ],
+    modelConfig: {
+      temperature: 0.8,
+      max_tokens: 4000,
+      presence_penalty: 0,
+      frequency_penalty: 0,
+      sendMemory: true,
+      historyMessageCount: 12,
+      compressMessageLengthThreshold: 2000,
+    },
+    lang: "id",
+    builtin: true,
+    createdAt: 1798574400000,
+  },
+  {
     avatar: "1f47e",
     name: "GitHub Copilot",
     context: [
